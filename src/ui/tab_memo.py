@@ -38,7 +38,7 @@ def render(state: PortfolioState) -> None:
     st.markdown(f"""
 **To:** Investment & Risk Committee  
 **From:** Quant Risk  
-**Re:** Model limitations of the KPK Risk Sandbox  
+**Re:** Model limitations of the Risk Simulator  
 **Mandate:** ${state.total_capital / 1e6:,.0f}M ({state.w_morpho:.0%} Morpho / {state.w_univ3:.0%} Uniswap v3 /
 {state.w_reserves:.0%} LST & sDAI reserves)
 
@@ -82,7 +82,7 @@ above 1, the risk budget should be set on historical or stressed ES, not on para
 | Exogenous, deterministic price path | $P_t=P_0(1+\text{shock}\cdot g(t))$ | In reality the path is endogenous to liquidation selling across *all* lending markets (Aave, Spark and other Morpho markets sell the same collateral). The sandbox only internalises our own two markets. |
 | Push oracle with fixed deviation, heartbeat and latency | update iff $\lvert P-O\rvert/O\ge\delta$ or $t-t_0\ge H$ | Oracle rounds can be **delayed by MEV/ordering**, or front-run by searchers who back-run the update with liquidations. Aggregators can also lag CEX prices when venues halt. |
 | Exchange-rate oracles are safe | $O=$ ETH/USD $\times$ redemption rate | They are safe against manipulation, but they **hide a market depeg**. No liquidations fire, while what the collateral can actually be sold for collapses. Run the depeg scenario with the exchange-rate oracle to see bad debt build without a single liquidation. |
-| Bad debt is socialised pro rata at realisation | KPK loss $=b\cdot K/S$ | MetaMorpho vaults realise losses at different times. Withdrawal queues, timelocks and other lenders front-running exits (bank-run dynamics) change who bears the loss. The exit agent's edge assumes it acts **first** in the block. |
+| Bad debt is socialised pro rata at realisation | Vault loss $=b\cdot K/S$ | MetaMorpho vaults realise losses at different times. Withdrawal queues, timelocks and other lenders front-running exits (bank-run dynamics) change who bears the loss. The exit agent's edge assumes it acts **first** in the block. |
 
 **Path dependence.** With a deviation-threshold oracle, where the next oracle update happens to fall relative to the
 crash can change the outcome by more than the shock size does. We use a settlement phase so that the bad debt

@@ -135,9 +135,9 @@ def bad_debt_curve(sweep: pd.DataFrame, sweep_agent: pd.DataFrame | None, breach
     x = -sweep["shock"] * 100
     fig = go.Figure()
     fig.add_scatter(x=x, y=sweep["total_bad_debt"], name="vault bad debt", line=dict(color=SERIES[0], width=2))
-    fig.add_scatter(x=x, y=sweep["kpk_loss"], name="KPK share (agent off)", line=dict(color=SERIES[1], width=2))
+    fig.add_scatter(x=x, y=sweep["vault_loss"], name="Vault share (agent off)", line=dict(color=SERIES[1], width=2))
     if sweep_agent is not None:
-        fig.add_scatter(x=-sweep_agent["shock"] * 100, y=sweep_agent["kpk_loss"], name="KPK share (exit agent on)",
+        fig.add_scatter(x=-sweep_agent["shock"] * 100, y=sweep_agent["vault_loss"], name="Vault share (exit agent on)",
                         line=dict(color=SERIES[2], width=2))
     if breach_shock is not None:
         fig.add_vline(x=-breach_shock * 100, line=dict(color=WARNING, width=1.5, dash="dash"),

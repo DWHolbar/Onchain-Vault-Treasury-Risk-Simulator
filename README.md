@@ -1,6 +1,6 @@
-# Onchain Vault & Treasury Risk Simulator (KPK Risk Sandbox)
+# Onchain Vault & Treasury Risk Simulator
 
-An institutional DeFi risk and stress-testing sandbox, modelled on a KPK/Karpatkey-style onchain mandate:
+An institutional DeFi risk and stress-testing sandbox, modelled on an institutional onchain asset-management mandate:
 
 - a curated **Morpho Blue lending vault** (USDC lent against wstETH and WBTC)
 - a **Uniswap v3 ETH/USDC 0.05%** concentrated-liquidity position
@@ -69,5 +69,5 @@ It also checks supporting invariants:
 - the stressed correlation matrix stays PSD
 - the closed-form IL matches the direct calculation
 - the v3 invariant $(x+L/\sqrt{p_b})(y+L\sqrt{p_a})=L^2$
-- the exit agent lowers KPK's loss
+- the exit agent lowers the vault's loss
 - the offline dataset is reproducible

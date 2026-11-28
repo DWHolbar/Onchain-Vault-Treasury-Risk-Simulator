@@ -1,4 +1,4 @@
-"""Financial-invariant tests for the KPK risk sandbox models."""
+"""Financial-invariant tests for the risk simulator models."""
 from __future__ import annotations
 
 import numpy as np
@@ -84,11 +84,11 @@ def test_bad_debt_appears_beyond_threshold(vault_markets):
     assert sw["slippage_breach_shock"] >= sw["bad_debt_shock"]
 
 
-def test_exit_agent_reduces_kpk_loss(vault_markets):
+def test_exit_agent_reduces_vault_loss(vault_markets):
     m1, m2 = vault_markets
     scen = lo.VaultScenario(shock=-0.40)
-    off = lo.simulate_vault(m1, m2, scen)["summary"]["kpk_loss"]
-    on = lo.simulate_vault(m1, m2, scen, agent=lo.AgentParams(enabled=True))["summary"]["kpk_loss"]
+    off = lo.simulate_vault(m1, m2, scen)["summary"]["vault_loss"]
+    on = lo.simulate_vault(m1, m2, scen, agent=lo.AgentParams(enabled=True))["summary"]["vault_loss"]
     assert on <= off
 
 

@@ -36,7 +36,7 @@ def render(state: PortfolioState, md: MarketData) -> None:
     shock = -c[1].slider("Shock size (%)", 5, 40, 25, 1) / 100
     oracle_type = c[2].radio("wstETH oracle type", ["Market price", "Exchange-rate"], horizontal=True,
                              help="An exchange-rate oracle (ETH/USD × wstETH redemption rate) does not see a market depeg")
-    agent_on = c[3].toggle("KPK Automated Exit Agent", value=False,
+    agent_on = c[3].toggle("Automated Exit Agent", value=False,
                            help="Withdraws idle liquidity when utilization > trigger or |oracle divergence| > trigger")
 
     with st.expander("Oracle, liquidity & market parameters", expanded=False):
@@ -51,7 +51,7 @@ def render(state: PortfolioState, md: MarketData) -> None:
         phi = q[2].slider("Panic liquidity withdrawal φ", 0.0, 5.0, 2.0, 0.25, help="R_t = R₀·exp(−φ·drawdown)")
         arb = q[3].slider("Arbitrage recovery / min", 0.05, 1.0, 0.5, 0.05)
         r = st.columns(4)
-        own = r[0].slider("KPK share of market supply", 0.05, 1.0, 0.40, 0.05)
+        own = r[0].slider("Vault share of market supply", 0.05, 1.0, 0.40, 0.05)
         u0 = r[1].slider("Initial utilization", 0.50, 0.95, 0.85, 0.01)
         kappa = r[2].slider("Other lenders' panic withdrawal κ", 0.0, 0.3, 0.05, 0.01)
         btc_beta = r[3].slider("WBTC beta to ETH shock", 0.0, 1.5, 0.7, 0.05)
@@ -78,8 +78,8 @@ def render(state: PortfolioState, md: MarketData) -> None:
     k[1].metric("Critical slippage s* = 1 − 1/LIF", f"{lo.critical_slippage(lif):.2%}")
     k[2].metric("Slippage > s* from", f"{sw['slippage_breach_shock']:.1%}" if sw["slippage_breach_shock"] is not None else "not in −5…−40%")
     k[3].metric("Unrecoverable bad debt from", f"{sw['bad_debt_shock']:.1%}" if sw["bad_debt_shock"] is not None else "not in −5…−40%")
-    loss_on, loss_off = single["summary"]["kpk_loss"], base["summary"]["kpk_loss"]
-    k[4].metric("KPK loss at this shock" + (f" · agent saves ${(loss_off - loss_on) / 1e6:,.2f}M" if agent_on else ""),
+    loss_on, loss_off = single["summary"]["vault_loss"], base["summary"]["vault_loss"]
+    k[4].metric("Vault loss at this shock" + (f" · agent saves ${(loss_off - loss_on) / 1e6:,.2f}M" if agent_on else ""),
                 f"${loss_on / 1e6:,.2f}M")
 
     st.plotly_chart(charts.bad_debt_curve(sw["table"], swa["table"], sw["slippage_breach_shock"], sw["bad_debt_shock"],
@@ -113,7 +113,7 @@ def render(state: PortfolioState, md: MarketData) -> None:
                                        "Slippage required to clear liquidatable collateral", "s_req", ".1%",
                                        charts.SERIES[1], lo.critical_slippage(lif), "s* (LIF break-even)"),
                     use_container_width=True)
-    g4.plotly_chart(charts.single_line(ts.index, ts["kpk_supply"], "KPK supply remaining in market", "KPK", "$,.3s",
+    g4.plotly_chart(charts.single_line(ts.index, ts["vault_supply"], "Vault supply remaining in market", "Vault", "$,.3s",
                                        charts.SERIES[2]), use_container_width=True)
 
     st.markdown("#### Outcome by market")
@@ -121,7 +121,7 @@ def render(state: PortfolioState, md: MarketData) -> None:
     for name, r in single["markets"].items():
         sm = r["summary"]
         rows.append({"market": name, "realized bad debt": sm["realized_bad_debt"], "residual MTM bad debt": sm["mtm_bad_debt"],
-                     "total bad debt": sm["total_bad_debt"], "KPK loss": sm["kpk_loss"], "KPK exited": sm["kpk_withdrawn"],
+                     "total bad debt": sm["total_bad_debt"], "Vault loss": sm["vault_loss"], "Vault exited": sm["vault_withdrawn"],
                      "liquidated": sm["liquidated_usd"], "max s_req": sm["max_slippage_required"],
                      "agent trigger (min)": sm["agent_trigger_minute"]})
     tbl = pd.DataFrame(rows).set_index("market")
@@ -130,4 +130,4 @@ def render(state: PortfolioState, md: MarketData) -> None:
     st.dataframe(tbl.style.format(fmt, na_rep="–"), use_container_width=True)
 
     st.session_state["tab2"] = {"breach": sw["slippage_breach_shock"], "bad": sw["bad_debt_shock"],
-                                "kpk_loss": loss_on, "lif": lif}
+                                "vault_loss": loss_on, "lif": lif}

@@ -90,9 +90,9 @@ def simulate_oracle(spot: np.ndarray, deviation: float = 0.01, heartbeat: int = 
 @dataclass(frozen=True)
 class MarketParams:
     name: str
-    kpk_supply_usd: float
+    vault_supply_usd: float
     p0: float
-    ownership: float = 0.40           # KPK share of market supply
+    ownership: float = 0.40           # Vault share of market supply
     utilization0: float = 0.85
     lltv: float = DEFAULT_LLTV
     dex_depth_usd: float = 25e6       # R0: USD depth of collateral side of DEX pool
@@ -123,7 +123,7 @@ def borrower_book(p: MarketParams) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Deterministic book: equal-debt buckets at Beta-quantile LTVs in [ltv_min, LLTV]."""
     u = (np.arange(p.n_buckets) + 0.5) / p.n_buckets
     ltv = p.ltv_min + (p.lltv - p.ltv_min) * stats.beta.ppf(u, p.beta_a, p.beta_b)
-    supply = p.kpk_supply_usd / p.ownership
+    supply = p.vault_supply_usd / p.ownership
     debt_total = p.utilization0 * supply
     debt = np.full(p.n_buckets, debt_total / p.n_buckets)
     coll = debt / (ltv * p.p0)
@@ -157,21 +157,21 @@ def simulate_market(p: MarketParams, spot_exo: np.ndarray, oracle_ref_exo: np.nd
     lif = morpho_lif(p.lltv)
     _, D, C = borrower_book(p)
     open_ = np.ones_like(D, dtype=bool)
-    S = p.kpk_supply_usd / p.ownership
-    K = p.kpk_supply_usd
+    S = p.vault_supply_usd / p.ownership
+    K = p.vault_supply_usd
     orc = PushOracle(p.p0 if oracle_ref_exo is None else oracle_ref_exo[0],
                      oracle.deviation, oracle.heartbeat, oracle.latency)
     log_impact = 0.0
     agent_on = False
     agent_t = None
-    kpk_withdrawn = 0.0
+    vault_withdrawn = 0.0
     realized_bad = 0.0
-    kpk_realized_loss = 0.0
+    vault_realized_loss = 0.0
 
     rec = {k: np.zeros(n_steps) for k in (
         "spot_exo", "spot", "oracle", "divergence", "utilization", "dex_depth", "liq_demand_usd",
         "liq_executed_usd", "slippage_required", "slippage_star", "excess_borrow_usd",
-        "realized_bad_debt_cum", "kpk_supply", "kpk_withdrawn_cum", "debt", "supply")}
+        "realized_bad_debt_cum", "vault_supply", "vault_withdrawn_cum", "debt", "supply")}
     rec["oracle_update"] = np.zeros(n_steps, dtype=bool)
     rec["breach"] = np.zeros(n_steps, dtype=bool)
     rec["agent_active"] = np.zeros(n_steps, dtype=bool)
@@ -187,12 +187,12 @@ def simulate_market(p: MarketParams, spot_exo: np.ndarray, oracle_ref_exo: np.nd
         Dtot = float(D[open_].sum())
         U = Dtot / S if S > 0 else 1.0
 
-        # --- KPK exit agent moves first ------------------------------------
+        # --- Vault exit agent moves first ------------------------------------
         if agent.enabled and not agent_on and (U > agent.util_trigger or abs(d) > agent.divergence_trigger):
             agent_on, agent_t = True, t
         if agent_on and K > 0:
             w = min(K, max(0.0, S - Dtot))
-            K -= w; S -= w; kpk_withdrawn += w
+            K -= w; S -= w; vault_withdrawn += w
         # --- other lenders panic-withdraw ------------------------------------
         w_o = min(others_withdraw_rate * dd * max(S - K, 0.0), max(0.0, S - Dtot))
         S -= w_o
@@ -229,7 +229,7 @@ def simulate_market(p: MarketParams, spot_exo: np.ndarray, oracle_ref_exo: np.nd
                     open_[ex_idx] = False
                     if bad > 0 and S > 0:
                         share = K / S
-                        kpk_realized_loss += bad * share
+                        vault_realized_loss += bad * share
                         K -= bad * share
                         realized_bad += bad
                         S -= bad
@@ -244,7 +244,7 @@ def simulate_market(p: MarketParams, spot_exo: np.ndarray, oracle_ref_exo: np.nd
         rec["breach"][t] = demand > 0 and s_req > s_star
         rec["excess_borrow_usd"][t] = p.lltv * float(C[open_].sum()) * max(0.0, O - P)
         rec["realized_bad_debt_cum"][t] = realized_bad
-        rec["kpk_supply"][t] = K; rec["kpk_withdrawn_cum"][t] = kpk_withdrawn
+        rec["vault_supply"][t] = K; rec["vault_withdrawn_cum"][t] = vault_withdrawn
         rec["debt"][t] = float(D[open_].sum()); rec["supply"][t] = S
         rec["agent_active"][t] = agent_on
 
@@ -254,7 +254,7 @@ def simulate_market(p: MarketParams, spot_exo: np.ndarray, oracle_ref_exo: np.nd
     q_open = float((C[need] * P_T).sum())
     s_T = float(cpmm_slippage(q_open, R_T)) if q_open > 0 else 0.0
     mtm_bad = float(np.maximum(0.0, D[open_] - C[open_] * P_T * (1.0 - s_T)).sum())
-    kpk_mtm = mtm_bad * (K / S) if S > 0 else 0.0
+    vault_mtm = mtm_bad * (K / S) if S > 0 else 0.0
 
     full = pd.DataFrame(rec)
     full.index.name = "minute"
@@ -269,8 +269,8 @@ def simulate_market(p: MarketParams, spot_exo: np.ndarray, oracle_ref_exo: np.nd
         "realized_bad_debt": realized_bad,
         "mtm_bad_debt": mtm_bad,
         "total_bad_debt": total_bad,
-        "kpk_loss": kpk_realized_loss + kpk_mtm,
-        "kpk_withdrawn": kpk_withdrawn,
+        "vault_loss": vault_realized_loss + vault_mtm,
+        "vault_withdrawn": vault_withdrawn,
         "agent_trigger_minute": agent_t,
         "max_slippage_required": float(full["slippage_required"].max()),
         "breach_minutes": int(full["breach"].sum()),
@@ -315,10 +315,10 @@ def simulate_vault(wsteth_mkt: MarketParams, wbtc_mkt: MarketParams, scen: Vault
 
     res = {}
     for mkt, path, ref in ((wsteth_mkt, wst_path, wst_oracle_ref), (wbtc_mkt, btc_path, None)):
-        if mkt.kpk_supply_usd > 0:
+        if mkt.vault_supply_usd > 0:
             res[mkt.name] = simulate_market(mkt, path, ref, oracle, agent, others_withdraw_rate, settle_minutes)
 
-    keys = ["realized_bad_debt", "mtm_bad_debt", "total_bad_debt", "kpk_loss", "kpk_withdrawn", "liquidated_usd"]
+    keys = ["realized_bad_debt", "mtm_bad_debt", "total_bad_debt", "vault_loss", "vault_withdrawn", "liquidated_usd"]
     agg = {k: float(sum(r["summary"][k] for r in res.values())) for k in keys}
     agg["max_slippage_required"] = max((r["summary"]["max_slippage_required"] for r in res.values()), default=0.0)
     agg["breach"] = any(r["summary"]["breach_minutes"] > 0 for r in res.values())

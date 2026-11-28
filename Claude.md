@@ -1,4 +1,4 @@
-# Project: Onchain Vault & Treasury Risk Simulator (KPK Risk Sandbox)
+# Project: Onchain Vault & Treasury Risk Simulator
 
 ## Tech Stack & Structure
 - Python 3.11+, Streamlit, Plotly, NumPy, pandas, SciPy, requests, pytest.

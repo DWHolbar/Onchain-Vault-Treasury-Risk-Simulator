@@ -1,4 +1,4 @@
-"""KPK Risk & Stress-Testing Sandbox — Streamlit entry point.
+"""Onchain Vault & Treasury Risk Simulator — Streamlit entry point.
 
 Run:  streamlit run app.py
 """
@@ -9,7 +9,7 @@ import streamlit as st
 from src.ui import tab_amm, tab_lending, tab_memo, tab_var
 from src.ui.sidebar import render_sidebar
 
-st.set_page_config(page_title="KPK Risk Sandbox", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="Onchain Vault Risk Simulator", page_icon="🛡️", layout="wide")
 
 st.title("Onchain Vault & Treasury Risk Simulator")
 st.caption("Institutional DeFi risk and stress-testing sandbox: curated Morpho lending, Uniswap v3 liquidity and "
